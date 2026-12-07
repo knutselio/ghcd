@@ -2,30 +2,16 @@ import { usePostHog } from "@posthog/react";
 import { analyticsEvents, captureAnalyticsEvent } from "../lib/analytics";
 import type { FetchAllOptions } from "../lib/useContributions";
 import { useTheme } from "../lib/useTheme";
-import DatePresets from "./DatePresets";
 import ExportButton from "./ExportButton";
 
 interface ToolbarProps {
-  fromDate: string;
-  setFromDate: (v: string) => void;
-  toDate: string;
-  setToDate: (v: string) => void;
   onFetch: (options?: FetchAllOptions) => void;
   isFetching: boolean;
   userCount: number;
   onOpenSettings: () => void;
 }
 
-export default function Toolbar({
-  fromDate,
-  setFromDate,
-  toDate,
-  setToDate,
-  onFetch,
-  isFetching,
-  userCount,
-  onOpenSettings,
-}: ToolbarProps) {
+export default function Toolbar({ onFetch, isFetching, userCount, onOpenSettings }: ToolbarProps) {
   const posthog = usePostHog();
   const { theme, cycleTheme } = useTheme();
 
@@ -44,18 +30,7 @@ export default function Toolbar({
       aria-label="Toolbar"
       className="sticky top-0 z-10 bg-gh-card border-b border-gh-border px-4 sm:px-6 py-3 -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 mb-6 flex items-center gap-3"
     >
-      <h1 className="text-base sm:text-lg font-bold mr-auto truncate">GitHub Contributions</h1>
-
-      {/* Date presets — desktop only */}
-      <div className="hidden md:flex">
-        <DatePresets
-          fromDate={fromDate}
-          toDate={toDate}
-          setFromDate={setFromDate}
-          setToDate={setToDate}
-          onSelect={(from, to) => onFetch({ from, to, trigger: "date-preset" })}
-        />
-      </div>
+      <h1 className="text-base sm:text-lg font-bold mr-auto truncate">GHCD</h1>
 
       <button
         type="button"
@@ -66,7 +41,7 @@ export default function Toolbar({
           isFetching ? "opacity-40 cursor-not-allowed" : "hover:opacity-85"
         }`}
       >
-        {isFetching ? "Fetching..." : "Fetch"}
+        {isFetching ? "Refreshing..." : "Refresh"}
         <kbd className="sr-only">R</kbd>
       </button>
 

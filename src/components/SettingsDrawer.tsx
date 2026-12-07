@@ -4,11 +4,9 @@ import { analyticsEvents, captureAnalyticsEvent } from "../lib/analytics";
 import { fetchOrgMembers } from "../lib/github";
 import { ALL_STATS } from "../lib/stats";
 import { useToast } from "../lib/ToastContext";
-import type { FetchAllOptions } from "../lib/useContributions";
 import { useDialogBehavior } from "../lib/useDialogBehavior";
 import type { UseSettingsReturn } from "../lib/useSettings";
 import AuthSection from "./AuthSection";
-import DatePresets from "./DatePresets";
 import PillButton from "./PillButton";
 import UserChip from "./UserChip";
 
@@ -37,7 +35,6 @@ interface SettingsDrawerProps {
   onSignIn: () => void;
   onSignOut: () => void;
   onUserAdded: (username: string) => void;
-  onFetch: (options?: FetchAllOptions) => void;
 }
 
 export default function SettingsDrawer({
@@ -51,17 +48,12 @@ export default function SettingsDrawer({
   onSignIn,
   onSignOut,
   onUserAdded,
-  onFetch,
 }: SettingsDrawerProps) {
   const {
     pat,
     setPat,
     org,
     setOrg,
-    fromDate,
-    setFromDate,
-    toDate,
-    setToDate,
     users,
     setUsers,
     visibleStats,
@@ -248,19 +240,7 @@ export default function SettingsDrawer({
                 )}
               </div>
 
-              {/* --- Group 3: Date range --- */}
-              <div className={`${sectionDivider} px-5 pt-5 pb-5 flex flex-col gap-3`}>
-                <span className="text-sm text-gh-text-primary font-semibold">Date Range</span>
-                <DatePresets
-                  fromDate={fromDate}
-                  toDate={toDate}
-                  setFromDate={setFromDate}
-                  setToDate={setToDate}
-                  onSelect={(from, to) => onFetch({ from, to, trigger: "date-preset" })}
-                />
-              </div>
-
-              {/* --- Group 4: Display preferences (secondary) --- */}
+              {/* --- Group 3: Display preferences (secondary) --- */}
               <div className={`${sectionDivider} px-5 pt-5 pb-5 flex flex-col gap-4`}>
                 <span className="text-sm text-gh-text-primary font-semibold">Display</span>
                 <div className="flex flex-col gap-2">

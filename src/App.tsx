@@ -1,6 +1,7 @@
 import { usePostHog } from "@posthog/react";
 import { useCallback, useState } from "react";
 import ContributionCard from "./components/ContributionCard";
+import DatePresets from "./components/DatePresets";
 import InstallPrompt from "./components/InstallPrompt";
 import SettingsDrawer from "./components/SettingsDrawer";
 import Toolbar from "./components/Toolbar";
@@ -115,15 +116,24 @@ export default function App() {
         Skip to content
       </a>
       <Toolbar
-        fromDate={settings.fromDate}
-        setFromDate={settings.setFromDate}
-        toDate={settings.toDate}
-        setToDate={settings.setToDate}
         onFetch={fetchAndOpenOnError}
         isFetching={isFetching}
         userCount={settings.users.length}
         onOpenSettings={() => openSettings("toolbar")}
       />
+
+      {/* Kept outside #dashboard so the PNG export leaves the pills out */}
+      {settings.users.length > 0 && (
+        <div className="mb-3">
+          <DatePresets
+            fromDate={settings.fromDate}
+            toDate={settings.toDate}
+            setFromDate={settings.setFromDate}
+            setToDate={settings.setToDate}
+            onSelect={(from, to) => fetchAndOpenOnError({ from, to, trigger: "date-preset" })}
+          />
+        </div>
+      )}
 
       <div id="dashboard">
         {settings.users.length > 0 && (
@@ -186,7 +196,6 @@ export default function App() {
         onSignIn={auth.signIn}
         onSignOut={auth.signOut}
         onUserAdded={fetchUser}
-        onFetch={fetchAndOpenOnError}
       />
 
       {selectedUser && results[selectedUser.username]?.data && (
