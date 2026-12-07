@@ -1,14 +1,22 @@
 import { MAX_REPOS, summarizeRepos } from "../lib/repos";
 import type { RepoResult } from "../lib/types";
+import RepoCard from "./RepoCard";
 
 interface ReposViewProps {
   repos: string[];
   results: Record<string, RepoResult>;
   fetchedAt: Date | null;
+  visibleStats: string[];
   onOpenSettings: () => void;
 }
 
-export default function ReposView({ repos, results, fetchedAt, onOpenSettings }: ReposViewProps) {
+export default function ReposView({
+  repos,
+  results,
+  fetchedAt,
+  visibleStats,
+  onOpenSettings,
+}: ReposViewProps) {
   const shown = repos.slice(0, MAX_REPOS);
   // Only count repos that are still configured; results can hold removed ones
   const { openPrs, failingCi } = summarizeRepos(
@@ -61,9 +69,12 @@ export default function ReposView({ repos, results, fetchedAt, onOpenSettings }:
 
       <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
         {shown.map((repo) => (
-          <div key={repo} className="bg-gh-card border border-gh-border rounded-xl px-5 py-4">
-            {results[repo]?.data?.nameWithOwner ?? repo}
-          </div>
+          <RepoCard
+            key={repo}
+            repo={repo}
+            result={results[repo] ?? {}}
+            visibleStats={visibleStats}
+          />
         ))}
       </div>
     </div>

@@ -149,6 +149,7 @@ export default function App() {
           repos={settings.repos}
           results={repoData.results}
           fetchedAt={repoData.fetchedAt}
+          visibleStats={settings.visibleRepoStats}
           onOpenSettings={() => openSettings("empty-state")}
         />
       ) : (

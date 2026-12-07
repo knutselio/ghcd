@@ -12,6 +12,8 @@
   --gh-accent: #58a6ff;
   --gh-accent-hover: #79b8ff;
   --gh-danger: #f85149;
+  --gh-success: #3fb950;
+  --gh-warning: #d29922;
 
   --contrib-none: #161b22;
   --contrib-q1: #0e4429;
@@ -31,6 +33,8 @@
   --gh-accent: #0969da;
   --gh-accent-hover: #0550ae;
   --gh-danger: #d1242f;
+  --gh-success: #1a7f37;
+  --gh-warning: #9a6700;
 
   --contrib-none: #ebedf0;
   --contrib-q1: #9be9a8;
