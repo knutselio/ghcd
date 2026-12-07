@@ -28,7 +28,7 @@ export default defineConfig({
         name: "GHCD - GitHub Contributions Dashboard",
         short_name: "GHCD",
         description:
-          "Compare GitHub contribution heatmaps and stats for multiple users side by side.",
+          "Compare GitHub contribution heatmaps and stats for multiple users side by side, and keep an eye on your repos.",
         theme_color: "#0d1117",
         background_color: "#0d1117",
         display: "standalone",

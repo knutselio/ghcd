@@ -2,7 +2,7 @@
 
 ## Project
 
-GHCD (GitHub Contributions Dashboard) — a React SPA that compares GitHub contribution heatmaps and stats for multiple users side by side. Deployed to GitHub Pages at ghcd.io.
+GHCD (GitHub Contributions Dashboard) — a React SPA with two views: **People** compares GitHub contribution heatmaps and stats for multiple users side by side, and **Repos** shows an overview of selected repositories (open PRs, issues, branches, latest release, CI). Deployed to GitHub Pages at ghcd.io.
 
 ## Stack
 
@@ -11,7 +11,7 @@ GHCD (GitHub Contributions Dashboard) — a React SPA that compares GitHub contr
 - **Build:** Vite (base path `/`)
 - **Styling:** Tailwind CSS 3 with CSS custom properties for theme colors
 - **Linting/formatting:** Biome (single tool, replaces ESLint + Prettier)
-- **CI:** GitHub Actions (lint, typecheck, build)
+- **CI:** GitHub Actions (lint, typecheck, test, build)
 
 ## Commands
 
@@ -27,9 +27,9 @@ bun run test           # run unit tests (vitest)
 
 ## Architecture
 
-- `src/App.tsx` — root component, holds all state, fetch logic, URL sync
-- `src/components/` — UI components (Toolbar, SettingsDrawer, ContributionCard, Heatmap, StatsBar, UserDetailModal, etc.)
-- `src/lib/` — logic modules (github API, types, badges, streaks, stats, date presets, theme, toast context)
+- `src/App.tsx` — root component; wires settings, auth and the current view to the data hooks and components
+- `src/components/` — UI components (Toolbar, SettingsDrawer with PeopleSettings/RepoSettings, ContributionCard, RepoCard, ReposView, Heatmap, StatsBar, UserDetailModal, etc.)
+- `src/lib/` — logic modules (github API, types, badges, streaks, stats, repo stats, repos query, date presets, theme, toast context) and hooks (`useSettings`, `useAuth`, `useView`, `useContributions`, `useRepos`)
 - `public/` — static assets (favicon)
 - Data flows from GitHub's GraphQL API → App state → components. No backend; PAT is stored in localStorage.
 
@@ -38,9 +38,13 @@ bun run test           # run unit tests (vitest)
 - **Toasts:** use `useToast()` from `src/lib/ToastContext.tsx` (context provider, not a standalone hook)
 - **Theme:** `useTheme()` from `src/lib/useTheme.ts` — cycles system/light/dark, persists to localStorage, applies CSS vars
 - **Badges:** computed via `computeBadges()` in `src/lib/badges.ts` — only awarded when 2+ users loaded, clear winner, value > 0
-- **Stats:** defined in `src/lib/stats.ts` as `ALL_STATS` — each has an id, label, and getValue function. Users toggle visibility in the drawer.
-- **URL state:** encoded as base64 JSON in `?state=` param — contains users, org, from, to, stats (visible stats, only when not the default)
-- **Date presets:** defined in `src/lib/datePresets.ts`, rendered as pills in Toolbar (desktop) and SettingsDrawer (mobile)
+- **Views:** `useView()` from `src/lib/useView.ts` — `people` or `repos`, kept in a separate `?view=` param (left out for `people`). The toolbar switches views; the drawer shows shared settings (auth, auto refresh) plus the current view's settings.
+- **Stats:** defined in `src/lib/stats.ts` as `ALL_STATS` (People) and `src/lib/repoStats.ts` as `ALL_REPO_STATS` (Repos) — each has an id, label, and getValue function. Users toggle visibility in the drawer.
+- **URL state:** encoded as base64 JSON in `?state=` param — contains users, org, from, to, stats, repos, repoStats (stat lists only when not the default)
+- **Fetching:** `useContributions` and `useRepos` each fetch by themselves when their view is current, there is a token and config, and nothing is loaded yet (covers page load, first switch, and finishing sign-in). Refresh, `R` and auto refresh act on the current view only.
+- **Repos query:** `src/lib/repos.ts` builds one GraphQL request with an alias per repo (owner/name as variables). A repo only failed when its alias is null; use `gqlPartial` for partial results.
+- **Private repos:** sign-in asks for `read:user,read:org`; `repo` is an opt-in upgrade (`useAuth().grantRepoAccess`). The granted scope is stored with the token.
+- **Date presets:** defined in `src/lib/datePresets.ts`, rendered as pills in the People view header (above `#dashboard`, so the PNG export leaves them out)
 
 ## Conventions
 

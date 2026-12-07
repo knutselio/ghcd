@@ -1,6 +1,6 @@
 # GHCD - GitHub Contributions Dashboard
 
-Compare GitHub contribution heatmaps and stats for multiple users side by side.
+Compare GitHub contribution heatmaps and stats for multiple users side by side, and keep an eye on the repos you work on.
 
 **Live:** [ghcd.io](https://ghcd.io)
 
@@ -8,7 +8,9 @@ Compare GitHub contribution heatmaps and stats for multiple users side by side.
 
 ## What it does
 
-GHCD fetches contribution data from GitHub's GraphQL API and displays it as a dashboard with:
+GHCD fetches data from GitHub's GraphQL API and has two views, switched from the toolbar.
+
+**People** compares contributions per user:
 
 - **Contribution heatmaps** — GitHub-style green squares for each user, with interactive tooltips
 - **Stats bar** — commits, PRs, reviews, issues, repos, and streak — toggleable in settings
@@ -16,11 +18,22 @@ GHCD fetches contribution data from GitHub's GraphQL API and displays it as a da
 - **Streak tracking** — longest and current streak with a glow effect on active streaks
 - **User detail modal** — click a card for insights, day-of-week breakdown, top repos, and more
 - **Organization filtering** — scope contributions to a specific GitHub org
-- **Date presets** — quick filters (7d, 30d, 90d, YTD, this year, last 12 months) plus custom ranges
-- **Shareable URLs** — config (users, org, dates) is encoded in the URL
+- **Date presets** — quick filters (7d, 30d, 90d, YTD, this year, last 12 months) plus custom ranges, above the cards
+
+**Repos** gives an overview of the repositories you pick (up to 25):
+
+- **Repo cards** — description, CI result on the default branch (also as the card's border colour), last commit, and links to the code, pull requests and Actions
+- **Repo stats** — open PRs, open issues, branches and latest release, each linking to its GitHub page — toggleable in settings
+- **Summary line** — total open PRs and how many repos have failing CI
+- **Suggestions** — add repos by `owner/name`, a pasted GitHub URL, or from your recently pushed repos
+
+Both views:
+
+- **Shareable URLs** — config (users, org, dates, repos, visible stats) is encoded in the URL; the view is in `?view=`
+- **Auto refresh** — off, or every 1, 2, 5, 15 or 30 minutes, for the current view
 - **Export as image** — screenshot the dashboard to share
 - **Dark / light / system theme** — toggle in the toolbar
-- **Keyboard shortcuts** — `R` to refetch, `S` to toggle settings
+- **Keyboard shortcuts** — `R` to refresh the current view, `S` to toggle settings
 - **Mobile responsive** — single column layout with full-screen settings drawer
 
 ## Setup
@@ -29,9 +42,9 @@ GHCD fetches contribution data from GitHub's GraphQL API and displays it as a da
 
 GHCD supports two authentication methods:
 
-1. **Sign in with GitHub** (recommended) — OAuth flow via a [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps). Users click "Sign in with GitHub" in settings, authorize the app, and get a token automatically. Requires a Cloudflare Worker proxy for the token exchange (see [OAuth proxy](#oauth-proxy)).
+1. **Sign in with GitHub** (recommended) — OAuth flow via a [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps). Users click "Sign in with GitHub" in settings, authorize the app, and get a token automatically. Sign-in asks for `read:user` and `read:org`, which is enough for the People view and for public repos. To see private repos in the Repos view, use "Grant access to private repos" in the Repos settings: it signs in again with the `repo` scope added. GitHub has no read-only version of that scope, so it includes write access; GHCD only reads. Requires a Cloudflare Worker proxy for the token exchange (see [OAuth proxy](#oauth-proxy)).
 
-2. **Personal Access Token** — manually create a [GitHub PAT](https://github.com/settings/tokens) with `read:user` and `read:org` scopes and paste it in settings. The token is stored in your browser's `localStorage`.
+2. **Personal Access Token** — manually create a [GitHub PAT](https://github.com/settings/tokens) with `read:user` and `read:org` scopes and paste it in settings. Add `repo` to see private repos. A fine-grained token only covers one owner, so use a classic token when your repos belong to several owners. The token is stored in your browser's `localStorage`.
 
 ### Environment variables
 
@@ -89,7 +102,7 @@ bun run test       # run unit tests
 - **Build:** Vite
 - **Styling:** Tailwind CSS 3
 - **Linting:** Biome
-- **CI:** GitHub Actions (lint, typecheck, build)
+- **CI:** GitHub Actions (lint, typecheck, test, build)
 - **Auth:** GitHub OAuth App + [Cloudflare Worker](https://workers.cloudflare.com/) proxy (PAT fallback)
 - **API:** GitHub GraphQL (client-side)
 
@@ -113,5 +126,5 @@ bun run build   # produces dist/
 If PostHog is configured, GHCD sends anonymous pageviews plus a few aggregate product events such as fetch success, export, and settings open.
 
 - OAuth tokens and PAT values are not sent.
-- GitHub usernames and org names are not sent as custom analytics properties.
+- GitHub usernames, org names and repo names are not sent as custom analytics properties.
 - The shareable `state` query param is redacted from tracked page URLs before events are sent.
