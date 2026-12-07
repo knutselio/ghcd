@@ -72,7 +72,6 @@ export interface UseSettingsReturn {
   setRepos: (v: string[]) => void;
   setVisibleRepoStats: (v: string[]) => void;
   setRefreshInterval: (v: number) => void;
-  hasInitialUrlState: boolean;
 }
 
 export function useSettings(): UseSettingsReturn {
@@ -141,6 +140,5 @@ export function useSettings(): UseSettingsReturn {
     setRepos,
     setVisibleRepoStats,
     setRefreshInterval,
-    hasInitialUrlState: initial !== null,
   };
 }

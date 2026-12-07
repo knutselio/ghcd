@@ -18,11 +18,12 @@ interface UseContributionsParams {
   toDate: string;
   users: string[];
   refreshInterval: number;
-  hasInitialUrlState: boolean;
+  /** Whether People is the current view; only the current view fetches by itself. */
+  active: boolean;
 }
 
-export type FetchValidationError = "missing-pat" | "missing-users";
-export type FetchTrigger = "auto-refresh" | "date-preset" | "initial-url" | "manual" | "shortcut";
+export type FetchValidationError = "missing-pat" | "missing-users" | "missing-repos";
+export type FetchTrigger = "auto-load" | "auto-refresh" | "date-preset" | "manual" | "shortcut";
 
 export interface FetchAllOptions {
   from?: string;
@@ -45,7 +46,7 @@ export function useContributions({
   toDate,
   users,
   refreshInterval,
-  hasInitialUrlState,
+  active,
 }: UseContributionsParams): UseContributionsReturn {
   const [results, setResults] = useState<Record<string, UserResult>>({});
   const [isFetching, setIsFetching] = useState(false);
@@ -146,6 +147,7 @@ export function useContributions({
             success_count: users.length - errorCount,
             trigger,
             user_count: users.length,
+            view: "people",
           });
           addToast(
             "error",
@@ -157,11 +159,15 @@ export function useContributions({
             period_days: periodDays,
             trigger,
             user_count: users.length,
+            view: "people",
           });
-          addToast(
-            "success",
-            `Fetched contributions for ${users.length} user${users.length > 1 ? "s" : ""}.`,
-          );
+          // Auto refresh stays quiet on success; errors still toast
+          if (trigger !== "auto-refresh") {
+            addToast(
+              "success",
+              `Fetched contributions for ${users.length} user${users.length > 1 ? "s" : ""}.`,
+            );
+          }
         }
       });
     },
@@ -200,22 +206,25 @@ export function useContributions({
     [pat, org, fromDate, toDate],
   );
 
-  // Auto-fetch when page loads with state in URL (fire-once)
-  const hasAutoFetched = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional fire-once on mount
+  // Fetch by itself once the view is current, has a token and users, and has nothing loaded
+  // yet. Covers page load, the first switch to People and the moment sign-in completes.
+  // fetchAll and fetchUser mark users as loading before their first await, so this doesn't
+  // fire a second time while they run.
+  const hasResults = Object.keys(results).length > 0;
   useEffect(() => {
-    if (!hasAutoFetched.current && hasInitialUrlState) {
-      hasAutoFetched.current = true;
-      fetchAll({ trigger: "initial-url" });
+    if (active && pat && users.length > 0 && !hasResults) {
+      fetchAll({ trigger: "auto-load" });
     }
-  }, []);
+  }, [active, pat, users.length, hasResults, fetchAll]);
 
-  // Auto-refresh on interval
+  // Auto-refresh on interval, only for the current view and while the tab is visible
   useEffect(() => {
-    if (refreshInterval === 0 || !pat || !users.length) return;
-    const id = setInterval(() => fetchAll({ trigger: "auto-refresh" }), refreshInterval * 1000);
+    if (!active || refreshInterval === 0 || !pat || !users.length) return;
+    const id = setInterval(() => {
+      if (!document.hidden) fetchAll({ trigger: "auto-refresh" });
+    }, refreshInterval * 1000);
     return () => clearInterval(id);
-  }, [refreshInterval, pat, users, fetchAll]);
+  }, [active, refreshInterval, pat, users, fetchAll]);
 
   return { results, isFetching, sortedUsers, fetchAll, fetchUser };
 }

@@ -19,6 +19,7 @@ const sectionDivider = "border-t border-gh-border";
 const REFRESH_OPTIONS = [
   { value: 0, label: "Off" },
   { value: 60, label: "1 min" },
+  { value: 120, label: "2 min" },
   { value: 300, label: "5 min" },
   { value: 900, label: "15 min" },
   { value: 1800, label: "30 min" },
