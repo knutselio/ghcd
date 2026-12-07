@@ -15,14 +15,11 @@ if (searchParams.has("code")) {
   sessionStorage.setItem(SESSION_CALLBACK_CODE, searchParams.get("code") ?? "");
   sessionStorage.setItem(SESSION_CALLBACK_STATE, searchParams.get("state") ?? "");
 
-  const savedAppState = sessionStorage.getItem("ghcd-app-state");
+  // Restore the query string from before sign-in (app ?state= and ?view=)
+  const savedSearch = sessionStorage.getItem("ghcd-app-state");
   const cleanUrl = new URL(window.location.href);
-  cleanUrl.searchParams.delete("code");
-  cleanUrl.searchParams.delete("state");
-  if (savedAppState) {
-    cleanUrl.searchParams.set("state", savedAppState);
-    sessionStorage.removeItem("ghcd-app-state");
-  }
+  cleanUrl.search = savedSearch ?? "";
+  sessionStorage.removeItem("ghcd-app-state");
   window.history.replaceState(null, "", cleanUrl.toString());
 }
 

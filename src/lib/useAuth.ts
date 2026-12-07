@@ -4,6 +4,7 @@ import { analyticsEvents, captureAnalyticsEvent } from "./analytics";
 import {
   clearOAuthTokens,
   exchangeCodeForToken,
+  hasRepoScope,
   isOAuthConfigured,
   loadOAuthTokens,
   SESSION_CALLBACK_CODE,
@@ -20,7 +21,11 @@ export interface UseAuthReturn {
   method: AuthMethod;
   isAuthenticating: boolean;
   authError: string | null;
+  /** Signed in with OAuth including the `repo` scope (private repos). */
+  hasRepoAccess: boolean;
   signIn: () => void;
+  /** Sign in again, asking for the `repo` scope as well. */
+  grantRepoAccess: () => void;
   signOut: () => void;
 }
 
@@ -37,6 +42,7 @@ export function useAuth(pat: string): UseAuthReturn {
     const stored = loadOAuthTokens();
     return stored?.accessToken ?? "";
   });
+  const [oauthScope, setOauthScope] = useState(() => loadOAuthTokens()?.scope);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -56,6 +62,7 @@ export function useAuth(pat: string): UseAuthReturn {
       .then((tokens) => {
         const stored = saveOAuthTokens(tokens);
         setOauthToken(stored.accessToken);
+        setOauthScope(stored.scope);
         setMethod("oauth");
         setAuthError(null);
         captureAnalyticsEvent(posthog, analyticsEvents.oauthSignInCompleted);
@@ -80,24 +87,42 @@ export function useAuth(pat: string): UseAuthReturn {
     }
   }, [pat, method]);
 
-  const signIn = useCallback(() => {
-    if (!isOAuthConfigured()) {
-      addToast("error", "GitHub OAuth is not configured.");
-      return;
-    }
-    setAuthError(null);
-    captureAnalyticsEvent(posthog, analyticsEvents.oauthSignInStarted);
-    startOAuthFlow();
-  }, [addToast, posthog]);
+  const startSignIn = useCallback(
+    (repo: boolean) => {
+      if (!isOAuthConfigured()) {
+        addToast("error", "GitHub OAuth is not configured.");
+        return;
+      }
+      setAuthError(null);
+      captureAnalyticsEvent(posthog, analyticsEvents.oauthSignInStarted, { private_repos: repo });
+      startOAuthFlow({ repo });
+    },
+    [addToast, posthog],
+  );
+
+  const signIn = useCallback(() => startSignIn(false), [startSignIn]);
+  const grantRepoAccess = useCallback(() => startSignIn(true), [startSignIn]);
 
   const signOut = useCallback(() => {
     clearOAuthTokens();
     setOauthToken("");
+    setOauthScope(undefined);
     setMethod(pat ? "pat" : "none");
     setAuthError(null);
     captureAnalyticsEvent(posthog, analyticsEvents.oauthSignedOut);
     addToast("success", "Signed out.");
   }, [addToast, pat, posthog]);
 
-  return { token, method, isAuthenticating, authError, signIn, signOut };
+  const hasRepoAccess = method === "oauth" && hasRepoScope(oauthScope);
+
+  return {
+    token,
+    method,
+    isAuthenticating,
+    authError,
+    hasRepoAccess,
+    signIn,
+    grantRepoAccess,
+    signOut,
+  };
 }

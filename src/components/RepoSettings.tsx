@@ -15,10 +15,20 @@ interface RepoSettingsProps {
   token: string;
   /** Whether the drawer is open; suggestions are fetched each time it opens. */
   open: boolean;
+  /** Signed in with OAuth but without the `repo` scope: only public repos are visible. */
+  publicOnly: boolean;
+  onGrantRepoAccess: () => void;
   onRepoAdded: (repo: string) => void;
 }
 
-export default function RepoSettings({ settings, token, open, onRepoAdded }: RepoSettingsProps) {
+export default function RepoSettings({
+  settings,
+  token,
+  open,
+  publicOnly,
+  onGrantRepoAccess,
+  onRepoAdded,
+}: RepoSettingsProps) {
   const { repos, setRepos, visibleRepoStats, setVisibleRepoStats } = settings;
   const [input, setInput] = useState("");
   const [hint, setHint] = useState<string | null>(null);
@@ -86,6 +96,23 @@ export default function RepoSettings({ settings, token, open, onRepoAdded }: Rep
             Add
           </button>
         </div>
+        {publicOnly && (
+          <div className="flex flex-col gap-1.5 p-3 rounded-lg bg-gh-badge text-[12px] text-gh-text-secondary">
+            <p className="m-0 text-gh-text-primary font-medium">Showing public repos only.</p>
+            <button
+              type="button"
+              onClick={onGrantRepoAccess}
+              className="self-start text-xs font-medium text-gh-accent hover:text-gh-accent-hover cursor-pointer bg-transparent border-none p-0 rounded focus-visible:ring-2 focus-visible:ring-gh-accent"
+            >
+              Grant access to private repos
+            </button>
+            <p className="m-0">
+              GitHub only offers this as its <code>repo</code> permission, which includes write
+              access. GHCD only reads.
+            </p>
+          </div>
+        )}
+
         {hint && (
           <p id="repo-input-hint" role="alert" className="text-[12px] text-gh-danger">
             {hint}

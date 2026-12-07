@@ -26,6 +26,8 @@ interface SettingsDrawerProps {
   authError: string | null;
   onSignIn: () => void;
   onSignOut: () => void;
+  hasRepoAccess: boolean;
+  onGrantRepoAccess: () => void;
   view: View;
   onUserAdded: (username: string) => void;
   onRepoAdded: (repo: string) => void;
@@ -41,6 +43,8 @@ export default function SettingsDrawer({
   authError,
   onSignIn,
   onSignOut,
+  hasRepoAccess,
+  onGrantRepoAccess,
   view,
   onUserAdded,
   onRepoAdded,
@@ -124,6 +128,8 @@ export default function SettingsDrawer({
                   settings={settings}
                   token={token}
                   open={open}
+                  publicOnly={authMethod === "oauth" && !hasRepoAccess}
+                  onGrantRepoAccess={onGrantRepoAccess}
                   onRepoAdded={onRepoAdded}
                 />
               ) : (

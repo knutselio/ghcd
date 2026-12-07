@@ -229,6 +229,8 @@ export default function App() {
         authError={auth.authError}
         onSignIn={auth.signIn}
         onSignOut={auth.signOut}
+        hasRepoAccess={auth.hasRepoAccess}
+        onGrantRepoAccess={auth.grantRepoAccess}
         view={view}
         onUserAdded={fetchUser}
         onRepoAdded={repoData.fetchRepo}
