@@ -4,6 +4,7 @@ import { analyticsEvents, captureAnalyticsEvent } from "./analytics";
 import {
   fetchPreviousPeriodTotal,
   fetchUserContributions,
+  getPeriodRange,
   resolveOrgId,
 } from "./fetchContributions";
 import { useToast } from "./ToastContext";
@@ -50,6 +51,8 @@ export function useContributions({
   const [isFetching, setIsFetching] = useState(false);
   const { addToast } = useToast();
   const abortRef = useRef<AbortController | null>(null);
+  // In-flight single-user fetches; aborted when fetchAll starts so they can't overwrite it
+  const userAbortRefs = useRef(new Set<AbortController>());
   const posthog = usePostHog();
 
   const sortedUsers = useSortedUsers(users, results);
@@ -70,21 +73,17 @@ export function useContributions({
 
       // Abort any in-flight request before starting a new one
       abortRef.current?.abort();
+      for (const c of userAbortRefs.current) c.abort();
+      userAbortRefs.current.clear();
       const controller = new AbortController();
       abortRef.current = controller;
       const { signal } = controller;
       const trigger = options?.trigger ?? "manual";
 
-      const fromMs = new Date(options?.from ?? fromDate).getTime();
-      const toMs = new Date(options?.to ?? toDate).getTime();
-      const from = new Date(fromMs).toISOString();
-      const to = new Date(toMs).toISOString();
-
-      // Previous period: equally-sized window ending where the current one starts
-      const periodMs = toMs - fromMs;
-      const periodDays = Math.round(periodMs / 86_400_000);
-      const prevFrom = new Date(fromMs - periodMs).toISOString();
-      const prevTo = new Date(fromMs).toISOString();
+      const { from, to, prevFrom, prevTo, periodDays } = getPeriodRange(
+        options?.from ?? fromDate,
+        options?.to ?? toDate,
+      );
 
       setIsFetching(true);
 
@@ -173,21 +172,29 @@ export function useContributions({
     async (username: string) => {
       if (!pat) return;
 
-      const from = new Date(fromDate).toISOString();
-      const to = new Date(toDate).toISOString();
+      const { from, to, prevFrom, prevTo, periodDays } = getPeriodRange(fromDate, toDate);
+      const controller = new AbortController();
+      const { signal } = controller;
+      userAbortRefs.current.add(controller);
 
       setResults((prev) => ({ ...prev, [username]: { ...prev[username], loading: true } }));
 
-      const orgId = org ? await resolveOrgId(pat, org) : null;
-
       try {
-        const data = await fetchUserContributions(pat, username, { orgId, from, to });
-        setResults((prev) => ({ ...prev, [username]: { data } }));
+        const orgId = org ? await resolveOrgId(pat, org, signal) : null;
+        const [data, previousPeriodTotal] = await Promise.all([
+          fetchUserContributions(pat, username, { orgId, from, to }, signal),
+          fetchPreviousPeriodTotal(pat, username, { orgId, from: prevFrom, to: prevTo }, signal),
+        ]);
+        if (signal.aborted) return;
+        setResults((prev) => ({ ...prev, [username]: { data, previousPeriodTotal, periodDays } }));
       } catch (e) {
+        if (signal.aborted) return;
         setResults((prev) => ({
           ...prev,
           [username]: { error: (e as Error).message },
         }));
+      } finally {
+        userAbortRefs.current.delete(controller);
       }
     },
     [pat, org, fromDate, toDate],

@@ -26,10 +26,12 @@ export function useSortedUsers(users: string[], results: Record<string, UserResu
   }, [users, results, allLoaded, savedOrder]);
 
   useEffect(() => {
-    if (allLoaded && !sortedUsers.length) {
+    // Only write when the order changed: savedOrder is a memo dependency, so writing
+    // unconditionally would recompute sortedUsers and loop.
+    if (allLoaded && sortedUsers.join() !== savedOrder.join()) {
       setSavedOrder(sortedUsers);
     }
-  }, [allLoaded, sortedUsers, setSavedOrder]);
+  }, [allLoaded, sortedUsers, savedOrder, setSavedOrder]);
 
   return sortedUsers;
 }

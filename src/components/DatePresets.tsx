@@ -23,10 +23,13 @@ export default function DatePresets({
   onSelect,
 }: DatePresetsProps) {
   const presets = getDatePresets();
-  const initialPreset = presets.find((p) => fromDate === p.from && toDate === p.to);
-  const [active, setActive] = useState<DatePresetId>(
-    (initialPreset?.id as DatePresetId) ?? "custom",
-  );
+  // Derive the active preset from the dates so the toolbar and drawer instances agree.
+  // overriddenPreset keeps the inputs visible when Custom is picked while the dates match a
+  // preset; it stops applying once the dates match a different preset (e.g. picked elsewhere).
+  const matchedPreset = presets.find((p) => fromDate === p.from && toDate === p.to);
+  const [overriddenPreset, setOverriddenPreset] = useState<DatePresetId | null>(null);
+  const active: DatePresetId =
+    !matchedPreset || matchedPreset.id === overriddenPreset ? "custom" : matchedPreset.id;
 
   return (
     <div className="flex flex-col gap-2">
@@ -36,7 +39,7 @@ export default function DatePresets({
             key={p.id}
             active={active === p.id}
             onClick={() => {
-              setActive(p.id);
+              setOverriddenPreset(null);
               setFromDate(p.from);
               setToDate(p.to);
               onSelect?.(p.from, p.to);
@@ -45,7 +48,10 @@ export default function DatePresets({
             {p.label}
           </PillButton>
         ))}
-        <PillButton active={active === "custom"} onClick={() => setActive("custom")}>
+        <PillButton
+          active={active === "custom"}
+          onClick={() => setOverriddenPreset(matchedPreset?.id ?? null)}
+        >
           Custom
         </PillButton>
       </div>
