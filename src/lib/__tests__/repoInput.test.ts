@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRepoInput } from "../repoInput";
+import { normalizeRepoList, parseRepoInput } from "../repoInput";
 
 describe("parseRepoInput", () => {
   it.each([
@@ -31,5 +31,13 @@ describe("parseRepoInput", () => {
     "https://github.com/owner",
   ])("rejects %j", (input) => {
     expect(parseRepoInput(input)).toBeNull();
+  });
+});
+
+describe("normalizeRepoList", () => {
+  it("drops invalid entries and duplicates, keeping the order", () => {
+    expect(
+      normalizeRepoList(["Acme/Web", "foo", "other/api", "acme/web", "https://github.com/x/y"]),
+    ).toEqual(["acme/web", "other/api", "x/y"]);
   });
 });

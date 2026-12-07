@@ -23,6 +23,8 @@ export default function ReposView({
     Object.fromEntries(shown.map((r) => [r, results[r] ?? {}])),
   );
 
+  const loaded = shown.some((r) => results[r]?.data);
+
   if (repos.length === 0) {
     return (
       <div id="dashboard">
@@ -45,24 +47,29 @@ export default function ReposView({
 
   return (
     <div id="dashboard">
-      <p className="text-gh-text-secondary text-sm mb-4">
-        <span className="text-gh-text-primary font-medium">
-          {openPrs} open PR{openPrs === 1 ? "" : "s"}
-        </span>
-        {" · "}
-        {failingCi > 0 ? (
-          <span className="text-gh-danger font-medium">
-            {failingCi} repo{failingCi === 1 ? "" : "s"} with failing CI
-          </span>
-        ) : (
-          "no failing CI"
-        )}
-        {fetchedAt && (
+      {/* Counts only mean something once at least one repo has loaded */}
+      <p className="text-gh-text-secondary text-sm mb-4 min-h-5">
+        {loaded && (
           <>
-            {" · updated "}
-            <time dateTime={fetchedAt.toISOString()}>
-              {fetchedAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
-            </time>
+            <span className="text-gh-text-primary font-medium">
+              {openPrs} open PR{openPrs === 1 ? "" : "s"}
+            </span>
+            {" \u00B7 "}
+            {failingCi > 0 ? (
+              <span className="text-gh-danger font-medium">
+                {failingCi} repo{failingCi === 1 ? "" : "s"} with failing CI
+              </span>
+            ) : (
+              "no failing CI"
+            )}
+            {fetchedAt && (
+              <>
+                {" \u00B7 updated "}
+                <time dateTime={fetchedAt.toISOString()}>
+                  {fetchedAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+                </time>
+              </>
+            )}
           </>
         )}
       </p>

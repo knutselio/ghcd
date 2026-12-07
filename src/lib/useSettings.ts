@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { normalizeRepoList } from "./repoInput";
 import { DEFAULT_VISIBLE_REPO_STATS } from "./repoStats";
 import { DEFAULT_VISIBLE_STATS } from "./stats";
 import { useLocalStorage } from "./useLocalStorage";
@@ -85,7 +86,7 @@ export function useSettings(): UseSettingsReturn {
   const [visibleStats, setVisibleStats] = useState<string[]>(
     () => initial?.stats ?? DEFAULT_VISIBLE_STATS,
   );
-  const [repos, setRepos] = useState<string[]>(() => initial?.repos ?? []);
+  const [repos, setRepos] = useState<string[]>(() => normalizeRepoList(initial?.repos ?? []));
   const [visibleRepoStats, setVisibleRepoStats] = useState<string[]>(
     () => initial?.repoStats ?? DEFAULT_VISIBLE_REPO_STATS,
   );

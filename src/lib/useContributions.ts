@@ -54,6 +54,8 @@ export function useContributions({
   const abortRef = useRef<AbortController | null>(null);
   // In-flight single-user fetches; aborted when fetchAll starts so they can't overwrite it
   const userAbortRefs = useRef(new Set<AbortController>());
+  // Token of the last fetch; the view loads by itself when the token is new (see below)
+  const fetchedWith = useRef<string | null>(null);
   const posthog = usePostHog();
 
   const sortedUsers = useSortedUsers(users, results);
@@ -72,6 +74,7 @@ export function useContributions({
         return "missing-users" as const;
       }
 
+      fetchedWith.current = pat;
       // Abort any in-flight request before starting a new one
       abortRef.current?.abort();
       for (const c of userAbortRefs.current) c.abort();
@@ -177,6 +180,7 @@ export function useContributions({
   const fetchUser = useCallback(
     async (username: string) => {
       if (!pat) return;
+      fetchedWith.current = pat;
 
       const { from, to, prevFrom, prevTo, periodDays } = getPeriodRange(fromDate, toDate);
       const controller = new AbortController();
@@ -206,16 +210,15 @@ export function useContributions({
     [pat, org, fromDate, toDate],
   );
 
-  // Fetch by itself once the view is current, has a token and users, and has nothing loaded
-  // yet. Covers page load, the first switch to People and the moment sign-in completes.
-  // fetchAll and fetchUser mark users as loading before their first await, so this doesn't
-  // fire a second time while they run.
-  const hasResults = Object.keys(results).length > 0;
+  // Fetch by itself once the view is current, has users, and nothing was fetched with this
+  // token yet. Covers page load, the first switch to People, finishing sign-in and a typed
+  // PAT (each keystroke's fetch aborts the previous one). fetchAll and fetchUser record the
+  // token before their first await, so adding the first user doesn't fetch twice.
   useEffect(() => {
-    if (active && pat && users.length > 0 && !hasResults) {
+    if (active && pat && users.length > 0 && fetchedWith.current !== pat) {
       fetchAll({ trigger: "auto-load" });
     }
-  }, [active, pat, users.length, hasResults, fetchAll]);
+  }, [active, pat, users.length, fetchAll]);
 
   // Auto-refresh on interval, only for the current view and while the tab is visible
   useEffect(() => {

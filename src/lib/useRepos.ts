@@ -35,6 +35,8 @@ export function useRepos({
   const abortRef = useRef<AbortController | null>(null);
   // In-flight single-repo fetches; aborted when fetchAll starts so they can't overwrite it
   const repoAbortRefs = useRef(new Set<AbortController>());
+  // Token of the last fetch; the view loads by itself when the token is new (see below)
+  const fetchedWith = useRef<string | null>(null);
   const posthog = usePostHog();
 
   const fetchAll = useCallback(
@@ -51,6 +53,7 @@ export function useRepos({
         return "missing-repos" as const;
       }
 
+      fetchedWith.current = token;
       abortRef.current?.abort();
       for (const c of repoAbortRefs.current) c.abort();
       repoAbortRefs.current.clear();
@@ -111,6 +114,7 @@ export function useRepos({
   const fetchRepo = useCallback(
     async (repo: string) => {
       if (!token) return;
+      fetchedWith.current = token;
       const controller = new AbortController();
       const { signal } = controller;
       repoAbortRefs.current.add(controller);
@@ -131,14 +135,13 @@ export function useRepos({
     [token],
   );
 
-  // Same rule as People: fetch by itself once the view is current, has a token and repos,
-  // and has nothing loaded yet.
-  const hasResults = Object.keys(results).length > 0;
+  // Same rule as People: fetch by itself once the view is current, has repos, and nothing
+  // was fetched with this token yet.
   useEffect(() => {
-    if (active && token && repos.length > 0 && !hasResults) {
+    if (active && token && repos.length > 0 && fetchedWith.current !== token) {
       fetchAll({ trigger: "auto-load" });
     }
-  }, [active, token, repos.length, hasResults, fetchAll]);
+  }, [active, token, repos.length, fetchAll]);
 
   useEffect(() => {
     if (!active || refreshInterval === 0 || !token || !repos.length) return;

@@ -23,3 +23,9 @@ export function parseRepoInput(input: string): string | null {
   if (!OWNER.test(owner) || !NAME.test(name) || name === "." || name === "..") return null;
   return `${owner}/${name}`;
 }
+
+/** Normalise a stored repo list (e.g. from a shared link): drop invalid entries and duplicates. */
+export function normalizeRepoList(list: string[]): string[] {
+  const repos = list.map(parseRepoInput).filter((r): r is string => r !== null);
+  return [...new Set(repos)];
+}

@@ -77,10 +77,18 @@ describe("mapRepoResponse", () => {
     expect(results["acme/web"].data?.defaultBranchRef).toBeNull();
   });
 
-  it("fails every repo when there is no data at all", () => {
+  it("shows a query-level error, such as a rate limit, on every card", () => {
+    const results = mapRepoResponse(repos, {
+      data: null,
+      errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }],
+    });
+    expect(results["acme/web"].error).toBe("API rate limit exceeded");
+    expect(results["acme/missing"].error).toBe("API rate limit exceeded");
+  });
+
+  it("falls back to the not-found message when there is no data and no error", () => {
     const results = mapRepoResponse(repos, { data: null, errors: [] });
-    expect(results["acme/web"].error).toBeDefined();
-    expect(results["acme/missing"].error).toBeDefined();
+    expect(results["acme/web"].error).toMatch(/^Not found, or no access/);
   });
 });
 

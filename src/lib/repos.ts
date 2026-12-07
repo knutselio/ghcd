@@ -46,6 +46,8 @@ export function mapRepoResponse(
   response: { data: Record<string, RepoData | null> | null; errors: GraphQLError[] },
 ): Record<string, RepoResult> {
   const results: Record<string, RepoResult> = {};
+  // An error without a path hit the whole query (rate limit, timeout), not one repo
+  const queryError = response.errors.find((e) => !e.path?.length);
   repos.forEach((repo, i) => {
     const alias = `r${i}`;
     const data = response.data?.[alias];
@@ -53,7 +55,7 @@ export function mapRepoResponse(
       results[repo] = { data };
       return;
     }
-    const error = response.errors.find((e) => e.path?.[0] === alias);
+    const error = response.errors.find((e) => e.path?.[0] === alias) ?? queryError;
     results[repo] = {
       error: !error || error.type === "NOT_FOUND" ? NOT_FOUND_MESSAGE : error.message,
     };
