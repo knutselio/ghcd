@@ -25,6 +25,14 @@ const QUERY_ORG_MEMBERS = `query($org:String!,$cursor:String){
   }
 }`;
 
+export const QUERY_VIEWER_REPOS = `query{
+  viewer{
+    repositories(first:30,orderBy:{field:PUSHED_AT,direction:DESC},ownerAffiliations:[OWNER,COLLABORATOR,ORGANIZATION_MEMBER]){
+      nodes{nameWithOwner}
+    }
+  }
+}`;
+
 export const QUERY_USER_TOTAL = `query($user:String!,$orgId:ID,$from:DateTime!,$to:DateTime!){
   user(login:$user){
     contributionsCollection(organizationID:$orgId,from:$from,to:$to){
@@ -33,12 +41,19 @@ export const QUERY_USER_TOTAL = `query($user:String!,$orgId:ID,$from:DateTime!,$
   }
 }`;
 
-export async function gql<T>(
+export interface GraphQLError {
+  message: string;
+  type?: string;
+  path?: (string | number)[];
+}
+
+/** Like gql, but returns partial data alongside the errors instead of throwing on them. */
+export async function gqlPartial<T>(
   token: string,
   query: string,
   variables: Record<string, unknown>,
   signal?: AbortSignal,
-): Promise<T> {
+): Promise<{ data: T | null; errors: GraphQLError[] }> {
   const res = await fetch("https://api.github.com/graphql", {
     method: "POST",
     headers: {
@@ -52,10 +67,20 @@ export async function gql<T>(
     throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
   }
   const json = await res.json();
-  if (json.errors) {
-    throw new Error(json.errors.map((e: { message: string }) => e.message).join(", "));
+  return { data: json.data ?? null, errors: json.errors ?? [] };
+}
+
+export async function gql<T>(
+  token: string,
+  query: string,
+  variables: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<T> {
+  const { data, errors } = await gqlPartial<T>(token, query, variables, signal);
+  if (errors.length > 0) {
+    throw new Error(errors.map((e) => e.message).join(", "));
   }
-  return json.data as T;
+  return data as T;
 }
 
 interface OrgMembersResponse {

@@ -2,28 +2,26 @@ import { usePostHog } from "@posthog/react";
 import { analyticsEvents, captureAnalyticsEvent } from "../lib/analytics";
 import type { FetchAllOptions } from "../lib/useContributions";
 import { useTheme } from "../lib/useTheme";
-import DatePresets from "./DatePresets";
+import { VIEWS, type View } from "../lib/useView";
 import ExportButton from "./ExportButton";
 
 interface ToolbarProps {
-  fromDate: string;
-  setFromDate: (v: string) => void;
-  toDate: string;
-  setToDate: (v: string) => void;
+  view: View;
+  onViewChange: (view: View) => void;
   onFetch: (options?: FetchAllOptions) => void;
   isFetching: boolean;
   userCount: number;
+  repoCount: number;
   onOpenSettings: () => void;
 }
 
 export default function Toolbar({
-  fromDate,
-  setFromDate,
-  toDate,
-  setToDate,
+  view,
+  onViewChange,
   onFetch,
   isFetching,
   userCount,
+  repoCount,
   onOpenSettings,
 }: ToolbarProps) {
   const posthog = usePostHog();
@@ -39,34 +37,51 @@ export default function Toolbar({
     cycleTheme();
   }
 
+  // The settings badge counts what the current view is configured with
+  const itemCount = view === "repos" ? repoCount : userCount;
+  const itemNoun = view === "repos" ? "repo" : "user";
+
   return (
     <nav
       aria-label="Toolbar"
-      className="sticky top-0 z-10 bg-gh-card border-b border-gh-border px-4 sm:px-6 py-3 -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 mb-6 flex items-center gap-3"
+      className="sticky top-0 z-10 bg-gh-card border-b border-gh-border px-4 sm:px-6 py-3 -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 mb-6 flex items-center gap-2 sm:gap-3"
     >
-      <h1 className="text-base sm:text-lg font-bold mr-auto truncate">GitHub Contributions</h1>
+      <h1 className="hidden sm:block text-lg font-bold shrink-0">GHCD</h1>
 
-      {/* Date presets — desktop only */}
-      <div className="hidden md:flex">
-        <DatePresets
-          fromDate={fromDate}
-          toDate={toDate}
-          setFromDate={setFromDate}
-          setToDate={setToDate}
-          onSelect={(from, to) => onFetch({ from, to, trigger: "date-preset" })}
-        />
-      </div>
+      <fieldset className="flex p-0.5 m-0 min-w-0 border-0 rounded-lg bg-gh-badge mr-auto">
+        <legend className="sr-only">View</legend>
+        {VIEWS.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            aria-pressed={view === v.id}
+            onClick={() => onViewChange(v.id)}
+            className={`px-2.5 sm:px-3 py-1 rounded-md border-none text-sm font-medium cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-gh-accent ${
+              view === v.id
+                ? "bg-gh-card text-gh-text-primary shadow-sm"
+                : "bg-transparent text-gh-text-secondary hover:text-gh-text-primary"
+            }`}
+          >
+            {v.label}
+          </button>
+        ))}
+      </fieldset>
 
       <button
         type="button"
         onClick={() => onFetch({ trigger: "manual" })}
         disabled={isFetching}
         aria-busy={isFetching}
-        className={`px-4 py-2 rounded-lg border-none cursor-pointer font-semibold text-sm transition-opacity bg-gh-accent text-white shrink-0 ${
+        className={`p-2 sm:px-4 sm:py-2 rounded-lg border-none cursor-pointer font-semibold text-sm transition-opacity bg-gh-accent text-white shrink-0 ${
           isFetching ? "opacity-40 cursor-not-allowed" : "hover:opacity-85"
         }`}
       >
-        {isFetching ? "Fetching..." : "Fetch"}
+        {/* Icon only on narrow screens so the toolbar fits a phone */}
+        <svg {...svgProps} className="sm:hidden" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+          <path d="M21 3v5h-5" />
+        </svg>
+        <span className="sr-only sm:not-sr-only">{isFetching ? "Refreshing..." : "Refresh"}</span>
         <kbd className="sr-only">R</kbd>
       </button>
 
@@ -88,8 +103,8 @@ export default function Toolbar({
         onClick={onOpenSettings}
         className="relative p-2 rounded-lg bg-gh-badge text-gh-text-secondary hover:text-gh-text-primary transition-colors cursor-pointer border-none shrink-0"
         aria-label={
-          userCount > 0
-            ? `Settings (${userCount} user${userCount === 1 ? "" : "s"} configured), press S`
+          itemCount > 0
+            ? `Settings (${itemCount} ${itemNoun}${itemCount === 1 ? "" : "s"} configured), press S`
             : "Settings, press S"
         }
       >
@@ -108,9 +123,9 @@ export default function Toolbar({
           <circle cx="12" cy="12" r="3" />
         </svg>
         {/* User count badge */}
-        {userCount > 0 && (
+        {itemCount > 0 && (
           <span className="absolute -top-1 -right-1 bg-gh-accent text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
-            {userCount}
+            {itemCount}
           </span>
         )}
       </button>

@@ -21,6 +21,13 @@ export interface OAuthTokens {
 
 export interface StoredAuth {
   accessToken: string;
+  /** Granted scopes, comma-separated. Missing for sign-ins stored before it was saved. */
+  scope?: string;
+}
+
+/** Whether granted scopes include `repo`, which private repos need. */
+export function hasRepoScope(scope?: string): boolean {
+  return (scope ?? "").split(",").some((s) => s.trim() === "repo");
 }
 
 function generateRandomString(length: number): string {
@@ -32,6 +39,7 @@ function generateRandomString(length: number): string {
 export function saveOAuthTokens(tokens: OAuthTokens): StoredAuth {
   const stored: StoredAuth = {
     accessToken: tokens.access_token,
+    scope: tokens.scope,
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
   return stored;
@@ -59,18 +67,19 @@ export function isOAuthConfigured(): boolean {
   return Boolean(GITHUB_CLIENT_ID && OAUTH_PROXY_URL);
 }
 
-export function startOAuthFlow(): void {
+/** Starts GitHub's authorize flow; `repo` additionally asks for access to private repos. */
+export function startOAuthFlow({ repo = false }: { repo?: boolean } = {}): void {
   const state = generateRandomString(32);
   sessionStorage.setItem(SESSION_STATE, state);
 
-  const appState = new URLSearchParams(window.location.search).get("state");
-  if (appState) {
-    sessionStorage.setItem(SESSION_APP_STATE, appState);
+  // Keep the whole query string (?state=, ?view=) so main.tsx can restore it on return
+  if (window.location.search) {
+    sessionStorage.setItem(SESSION_APP_STATE, window.location.search);
   }
 
   const params = new URLSearchParams({
     client_id: GITHUB_CLIENT_ID,
-    scope: OAUTH_SCOPES,
+    scope: repo ? `${OAUTH_SCOPES},repo` : OAUTH_SCOPES,
     state,
   });
 

@@ -17,6 +17,8 @@ export default {
           accent: 'var(--gh-accent)',
           'accent-hover': 'var(--gh-accent-hover)',
           danger: 'var(--gh-danger)',
+          success: 'var(--gh-success)',
+          warning: 'var(--gh-warning)',
         },
         contrib: {
           none: 'var(--contrib-none)',

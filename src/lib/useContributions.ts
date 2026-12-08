@@ -18,11 +18,15 @@ interface UseContributionsParams {
   toDate: string;
   users: string[];
   refreshInterval: number;
-  hasInitialUrlState: boolean;
+  /** Whether People is the current view; only the current view fetches by itself. */
+  active: boolean;
 }
 
-export type FetchValidationError = "missing-pat" | "missing-users";
-export type FetchTrigger = "auto-refresh" | "date-preset" | "initial-url" | "manual" | "shortcut";
+/** How long auto-load waits after the token changes (e.g. while a PAT is typed). */
+export const AUTO_LOAD_DELAY_MS = 500;
+
+export type FetchValidationError = "missing-pat" | "missing-users" | "missing-repos";
+export type FetchTrigger = "auto-load" | "auto-refresh" | "date-preset" | "manual" | "shortcut";
 
 export interface FetchAllOptions {
   from?: string;
@@ -45,7 +49,7 @@ export function useContributions({
   toDate,
   users,
   refreshInterval,
-  hasInitialUrlState,
+  active,
 }: UseContributionsParams): UseContributionsReturn {
   const [results, setResults] = useState<Record<string, UserResult>>({});
   const [isFetching, setIsFetching] = useState(false);
@@ -53,6 +57,9 @@ export function useContributions({
   const abortRef = useRef<AbortController | null>(null);
   // In-flight single-user fetches; aborted when fetchAll starts so they can't overwrite it
   const userAbortRefs = useRef(new Set<AbortController>());
+  // Token of the last fetch; the view loads by itself when the token is new (see below)
+  const fetchedWith = useRef<string | null>(null);
+  const mountToken = useRef(pat);
   const posthog = usePostHog();
 
   const sortedUsers = useSortedUsers(users, results);
@@ -71,6 +78,7 @@ export function useContributions({
         return "missing-users" as const;
       }
 
+      fetchedWith.current = pat;
       // Abort any in-flight request before starting a new one
       abortRef.current?.abort();
       for (const c of userAbortRefs.current) c.abort();
@@ -146,6 +154,7 @@ export function useContributions({
             success_count: users.length - errorCount,
             trigger,
             user_count: users.length,
+            view: "people",
           });
           addToast(
             "error",
@@ -157,11 +166,15 @@ export function useContributions({
             period_days: periodDays,
             trigger,
             user_count: users.length,
+            view: "people",
           });
-          addToast(
-            "success",
-            `Fetched contributions for ${users.length} user${users.length > 1 ? "s" : ""}.`,
-          );
+          // Auto refresh stays quiet on success; errors still toast
+          if (trigger !== "auto-refresh") {
+            addToast(
+              "success",
+              `Fetched contributions for ${users.length} user${users.length > 1 ? "s" : ""}.`,
+            );
+          }
         }
       });
     },
@@ -171,6 +184,7 @@ export function useContributions({
   const fetchUser = useCallback(
     async (username: string) => {
       if (!pat) return;
+      fetchedWith.current = pat;
 
       const { from, to, prevFrom, prevTo, periodDays } = getPeriodRange(fromDate, toDate);
       const controller = new AbortController();
@@ -200,22 +214,28 @@ export function useContributions({
     [pat, org, fromDate, toDate],
   );
 
-  // Auto-fetch when page loads with state in URL (fire-once)
-  const hasAutoFetched = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional fire-once on mount
+  // Fetch by itself once the view is current, has users, and nothing was fetched with this
+  // token yet. Covers page load, the first switch to People, finishing sign-in and a typed
+  // PAT. A token that changed after mount waits AUTO_LOAD_DELAY_MS, so typing a PAT fetches
+  // once when typing stops instead of on every keystroke. fetchAll and fetchUser record the
+  // token before their first await, so adding the first user doesn't fetch twice.
   useEffect(() => {
-    if (!hasAutoFetched.current && hasInitialUrlState) {
-      hasAutoFetched.current = true;
-      fetchAll({ trigger: "initial-url" });
-    }
-  }, []);
+    if (!active || !pat || users.length === 0 || fetchedWith.current === pat) return;
+    const delay = pat === mountToken.current ? 0 : AUTO_LOAD_DELAY_MS;
+    const id = setTimeout(() => {
+      if (fetchedWith.current !== pat) fetchAll({ trigger: "auto-load" });
+    }, delay);
+    return () => clearTimeout(id);
+  }, [active, pat, users.length, fetchAll]);
 
-  // Auto-refresh on interval
+  // Auto-refresh on interval, only for the current view and while the tab is visible
   useEffect(() => {
-    if (refreshInterval === 0 || !pat || !users.length) return;
-    const id = setInterval(() => fetchAll({ trigger: "auto-refresh" }), refreshInterval * 1000);
+    if (!active || refreshInterval === 0 || !pat || !users.length) return;
+    const id = setInterval(() => {
+      if (!document.hidden) fetchAll({ trigger: "auto-refresh" });
+    }, refreshInterval * 1000);
     return () => clearInterval(id);
-  }, [refreshInterval, pat, users, fetchAll]);
+  }, [active, refreshInterval, pat, users, fetchAll]);
 
   return { results, isFetching, sortedUsers, fetchAll, fetchUser };
 }

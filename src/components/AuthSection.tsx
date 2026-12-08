@@ -92,7 +92,9 @@ export default function AuthSection({
         <p id="pat-help" className="text-[11px] text-gh-text-secondary">
           Requires <code className="bg-gh-badge px-1 py-0.5 rounded text-[11px]">read:user</code>{" "}
           and <code className="bg-gh-badge px-1 py-0.5 rounded text-[11px]">read:org</code> scopes.
-          Stored in your browser only.
+          Add <code className="bg-gh-badge px-1 py-0.5 rounded text-[11px]">repo</code> to see
+          private repos in the Repos view; a fine-grained token only covers one owner, so use a
+          classic token for repos of several owners. Stored in your browser only.
         </p>
       </>
     );

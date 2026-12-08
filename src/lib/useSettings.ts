@@ -1,36 +1,47 @@
 import { useCallback, useEffect, useState } from "react";
+import { normalizeRepoList } from "./repoInput";
+import { DEFAULT_VISIBLE_REPO_STATS } from "./repoStats";
 import { DEFAULT_VISIBLE_STATS } from "./stats";
 import { useLocalStorage } from "./useLocalStorage";
 
-interface UrlState {
+export interface UrlState {
   users?: string[];
   org?: string;
   from?: string;
   to?: string;
   stats?: string[];
+  repos?: string[];
+  repoStats?: string[];
 }
 
 const DEFAULT_FROM_DATE = `${new Date().getFullYear()}-01-01`;
 const DEFAULT_TO_DATE = `${new Date().getFullYear()}-12-31`;
 
-function encodeState(state: UrlState): string {
+export function encodeState(state: UrlState): string {
   return btoa(JSON.stringify(state));
 }
 
-function decodeState(encoded: string): UrlState | null {
+function isStringArray(v: unknown): v is string[] {
+  return Array.isArray(v) && v.every((x) => typeof x === "string");
+}
+
+function sameItems(a: string[], b: string[]): boolean {
+  const set = new Set(b);
+  return a.length === set.size && a.every((x) => set.has(x));
+}
+
+export function decodeState(encoded: string): UrlState | null {
   try {
     const raw = JSON.parse(atob(encoded));
     if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
     const state: UrlState = {};
-    if (Array.isArray(raw.users) && raw.users.every((u: unknown) => typeof u === "string")) {
-      state.users = raw.users;
-    }
+    if (isStringArray(raw.users)) state.users = raw.users;
     if (typeof raw.org === "string") state.org = raw.org;
     if (typeof raw.from === "string") state.from = raw.from;
     if (typeof raw.to === "string") state.to = raw.to;
-    if (Array.isArray(raw.stats) && raw.stats.every((s: unknown) => typeof s === "string")) {
-      state.stats = raw.stats;
-    }
+    if (isStringArray(raw.stats)) state.stats = raw.stats;
+    if (isStringArray(raw.repos)) state.repos = raw.repos;
+    if (isStringArray(raw.repoStats)) state.repoStats = raw.repoStats;
     return Object.keys(state).length > 0 ? state : null;
   } catch {
     return null;
@@ -50,6 +61,8 @@ export interface UseSettingsReturn {
   toDate: string;
   users: string[];
   visibleStats: string[];
+  repos: string[];
+  visibleRepoStats: string[];
   refreshInterval: number;
   setPat: (v: string) => void;
   setOrg: (v: string) => void;
@@ -57,8 +70,9 @@ export interface UseSettingsReturn {
   setToDate: (v: string) => void;
   setUsers: (v: string[]) => void;
   setVisibleStats: (v: string[]) => void;
+  setRepos: (v: string[]) => void;
+  setVisibleRepoStats: (v: string[]) => void;
   setRefreshInterval: (v: number) => void;
-  hasInitialUrlState: boolean;
 }
 
 export function useSettings(): UseSettingsReturn {
@@ -71,6 +85,10 @@ export function useSettings(): UseSettingsReturn {
   const [users, setUsers] = useState<string[]>(() => initial?.users ?? []);
   const [visibleStats, setVisibleStats] = useState<string[]>(
     () => initial?.stats ?? DEFAULT_VISIBLE_STATS,
+  );
+  const [repos, setRepos] = useState<string[]>(() => normalizeRepoList(initial?.repos ?? []));
+  const [visibleRepoStats, setVisibleRepoStats] = useState<string[]>(
+    () => initial?.repoStats ?? DEFAULT_VISIBLE_REPO_STATS,
   );
   const [refreshInterval, setRefreshInterval] = useLocalStorage("ghcd-refresh-interval", 0);
 
@@ -89,9 +107,10 @@ export function useSettings(): UseSettingsReturn {
     if (org) state.org = org;
     if (fromDate !== DEFAULT_FROM_DATE) state.from = fromDate;
     if (toDate !== DEFAULT_TO_DATE) state.to = toDate;
-    const defaultSet = new Set(DEFAULT_VISIBLE_STATS);
-    if (visibleStats.length !== defaultSet.size || visibleStats.some((s) => !defaultSet.has(s))) {
-      state.stats = visibleStats;
+    if (!sameItems(visibleStats, DEFAULT_VISIBLE_STATS)) state.stats = visibleStats;
+    if (repos.length > 0) state.repos = repos;
+    if (!sameItems(visibleRepoStats, DEFAULT_VISIBLE_REPO_STATS)) {
+      state.repoStats = visibleRepoStats;
     }
 
     const url = new URL(window.location.href);
@@ -101,7 +120,7 @@ export function useSettings(): UseSettingsReturn {
       url.searchParams.delete("state");
     }
     window.history.replaceState(null, "", url.toString());
-  }, [users, org, fromDate, toDate, visibleStats]);
+  }, [users, org, fromDate, toDate, visibleStats, repos, visibleRepoStats]);
 
   return {
     pat,
@@ -110,6 +129,8 @@ export function useSettings(): UseSettingsReturn {
     toDate,
     users,
     visibleStats,
+    repos,
+    visibleRepoStats,
     refreshInterval,
     setPat,
     setOrg: setRawOrg,
@@ -117,7 +138,8 @@ export function useSettings(): UseSettingsReturn {
     setToDate,
     setUsers,
     setVisibleStats,
+    setRepos,
+    setVisibleRepoStats,
     setRefreshInterval,
-    hasInitialUrlState: initial !== null,
   };
 }

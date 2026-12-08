@@ -23,13 +23,11 @@ export default function DatePresets({
   onSelect,
 }: DatePresetsProps) {
   const presets = getDatePresets();
-  // Derive the active preset from the dates so the toolbar and drawer instances agree.
-  // overriddenPreset keeps the inputs visible when Custom is picked while the dates match a
-  // preset; it stops applying once the dates match a different preset (e.g. picked elsewhere).
+  // Derive the active preset from the dates; customOpen keeps the inputs visible when
+  // Custom is picked while the dates still match a preset.
   const matchedPreset = presets.find((p) => fromDate === p.from && toDate === p.to);
-  const [overriddenPreset, setOverriddenPreset] = useState<DatePresetId | null>(null);
-  const active: DatePresetId =
-    !matchedPreset || matchedPreset.id === overriddenPreset ? "custom" : matchedPreset.id;
+  const [customOpen, setCustomOpen] = useState(false);
+  const active: DatePresetId = customOpen || !matchedPreset ? "custom" : matchedPreset.id;
 
   return (
     <div className="flex flex-col gap-2">
@@ -39,7 +37,7 @@ export default function DatePresets({
             key={p.id}
             active={active === p.id}
             onClick={() => {
-              setOverriddenPreset(null);
+              setCustomOpen(false);
               setFromDate(p.from);
               setToDate(p.to);
               onSelect?.(p.from, p.to);
@@ -48,15 +46,12 @@ export default function DatePresets({
             {p.label}
           </PillButton>
         ))}
-        <PillButton
-          active={active === "custom"}
-          onClick={() => setOverriddenPreset(matchedPreset?.id ?? null)}
-        >
+        <PillButton active={active === "custom"} onClick={() => setCustomOpen(true)}>
           Custom
         </PillButton>
       </div>
       {active === "custom" && (
-        <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-center">
+        <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-center max-w-md">
           <label htmlFor="from-date" className="sr-only">
             From date
           </label>

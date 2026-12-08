@@ -1,26 +1,16 @@
-import { usePostHog } from "@posthog/react";
-import { useState } from "react";
-import { analyticsEvents, captureAnalyticsEvent } from "../lib/analytics";
-import { fetchOrgMembers } from "../lib/github";
-import { ALL_STATS } from "../lib/stats";
-import { useToast } from "../lib/ToastContext";
-import type { FetchAllOptions } from "../lib/useContributions";
 import { useDialogBehavior } from "../lib/useDialogBehavior";
 import type { UseSettingsReturn } from "../lib/useSettings";
+import type { View } from "../lib/useView";
 import AuthSection from "./AuthSection";
-import DatePresets from "./DatePresets";
+import PeopleSettings from "./PeopleSettings";
 import PillButton from "./PillButton";
-import UserChip from "./UserChip";
-
-const inputClass =
-  "px-3 py-2 rounded-lg border border-gh-border bg-gh-card text-gh-text-primary text-base outline-none focus:border-gh-accent focus-visible:ring-2 focus-visible:ring-gh-accent focus-visible:ring-offset-1 focus-visible:ring-offset-gh-bg";
-
-const sectionLabel = "text-xs text-gh-text-secondary font-medium uppercase tracking-wider";
-const sectionDivider = "border-t border-gh-border";
+import RepoSettings from "./RepoSettings";
+import { sectionClass, sectionLabel } from "./settingsStyles";
 
 const REFRESH_OPTIONS = [
   { value: 0, label: "Off" },
   { value: 60, label: "1 min" },
+  { value: 120, label: "2 min" },
   { value: 300, label: "5 min" },
   { value: 900, label: "15 min" },
   { value: 1800, label: "30 min" },
@@ -36,8 +26,11 @@ interface SettingsDrawerProps {
   authError: string | null;
   onSignIn: () => void;
   onSignOut: () => void;
+  hasRepoAccess: boolean;
+  onGrantRepoAccess: () => void;
+  view: View;
   onUserAdded: (username: string) => void;
-  onFetch: (options?: FetchAllOptions) => void;
+  onRepoAdded: (repo: string) => void;
 }
 
 export default function SettingsDrawer({
@@ -50,64 +43,14 @@ export default function SettingsDrawer({
   authError,
   onSignIn,
   onSignOut,
+  hasRepoAccess,
+  onGrantRepoAccess,
+  view,
   onUserAdded,
-  onFetch,
+  onRepoAdded,
 }: SettingsDrawerProps) {
-  const {
-    pat,
-    setPat,
-    org,
-    setOrg,
-    fromDate,
-    setFromDate,
-    toDate,
-    setToDate,
-    users,
-    setUsers,
-    visibleStats,
-    setVisibleStats,
-    refreshInterval,
-    setRefreshInterval,
-  } = settings;
-  const { addToast } = useToast();
-  const posthog = usePostHog();
-  const [userInput, setUserInput] = useState("");
-  const [importingOrg, setImportingOrg] = useState(false);
+  const { pat, setPat, refreshInterval, setRefreshInterval } = settings;
   const { containerRef, handleKeyDown } = useDialogBehavior({ open, onClose });
-
-  function addUser() {
-    const u = userInput.trim().toLowerCase();
-    if (u && !users.includes(u)) {
-      setUsers([...users, u]);
-      onUserAdded(u);
-    }
-    setUserInput("");
-  }
-
-  function removeUser(username: string) {
-    setUsers(users.filter((x) => x !== username));
-  }
-
-  async function importOrgMembers() {
-    if (!token || !org) return;
-    setImportingOrg(true);
-    try {
-      const members = await fetchOrgMembers(token, org);
-      const newUsers = members.filter((m) => !users.includes(m));
-      if (newUsers.length > 0) {
-        setUsers([...users, ...newUsers]);
-        for (const u of newUsers) onUserAdded(u);
-      }
-      captureAnalyticsEvent(posthog, analyticsEvents.orgImportCompleted, {
-        imported_count: newUsers.length,
-        total_user_count: users.length + newUsers.length,
-      });
-    } catch (e) {
-      addToast("error", `Failed to import org members: ${(e as Error).message}`);
-    } finally {
-      setImportingOrg(false);
-    }
-  }
 
   return (
     <>
@@ -180,113 +123,22 @@ export default function SettingsDrawer({
 
           {token && (
             <>
-              {/* --- Group 2: Users (dominant section) --- */}
-              <div className={`${sectionDivider} px-5 pt-5 pb-5 flex flex-col gap-3`}>
-                <label htmlFor="user-input" className="text-sm text-gh-text-primary font-semibold">
-                  Users
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="user-input"
-                    value={userInput}
-                    onChange={(e) => setUserInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") addUser();
-                    }}
-                    placeholder="Add username..."
-                    className={`${inputClass} flex-1`}
-                  />
-                  <button
-                    type="button"
-                    onClick={addUser}
-                    className="px-3 py-2 rounded-lg border-none cursor-pointer font-semibold text-sm transition-colors hover:opacity-90 bg-gh-accent text-white focus-visible:ring-2 focus-visible:ring-gh-accent focus-visible:ring-offset-1 focus-visible:ring-offset-gh-bg"
-                  >
-                    Add
-                  </button>
-                </div>
-
-                {users.length > 0 && (
-                  <div className="flex gap-2 flex-wrap pt-1">
-                    {users.map((u) => (
-                      <UserChip key={u} username={u} onRemove={() => removeUser(u)} />
-                    ))}
-                  </div>
-                )}
-                {users.length === 0 && (
-                  <p className="text-[12px] text-gh-text-secondary">
-                    No users added yet. Add GitHub usernames above.
-                  </p>
-                )}
-
-                {/* Organization */}
-                <div className="flex flex-col gap-2">
-                  <label htmlFor="org-input" className={sectionLabel}>
-                    Organization
-                  </label>
-                  <input
-                    id="org-input"
-                    value={org}
-                    onChange={(e) => setOrg(e.target.value)}
-                    placeholder="Optional — filter by org"
-                    className={`${inputClass} w-full`}
-                  />
-                </div>
-
-                {org && token && (
-                  <button
-                    type="button"
-                    onClick={importOrgMembers}
-                    disabled={importingOrg}
-                    className={`text-xs font-medium transition-colors cursor-pointer bg-transparent border-none p-0 rounded focus-visible:ring-2 focus-visible:ring-gh-accent ${
-                      importingOrg
-                        ? "text-gh-text-secondary opacity-50"
-                        : "text-gh-accent hover:text-gh-accent-hover"
-                    }`}
-                  >
-                    {importingOrg ? "Importing..." : `Import members from ${org}`}
-                  </button>
-                )}
-              </div>
-
-              {/* --- Group 3: Date range --- */}
-              <div className={`${sectionDivider} px-5 pt-5 pb-5 flex flex-col gap-3`}>
-                <span className="text-sm text-gh-text-primary font-semibold">Date Range</span>
-                <DatePresets
-                  fromDate={fromDate}
-                  toDate={toDate}
-                  setFromDate={setFromDate}
-                  setToDate={setToDate}
-                  onSelect={(from, to) => onFetch({ from, to, trigger: "date-preset" })}
+              {view === "repos" ? (
+                <RepoSettings
+                  settings={settings}
+                  token={token}
+                  open={open}
+                  publicOnly={authMethod === "oauth" && !hasRepoAccess}
+                  onGrantRepoAccess={onGrantRepoAccess}
+                  onRepoAdded={onRepoAdded}
                 />
-              </div>
+              ) : (
+                <PeopleSettings settings={settings} token={token} onUserAdded={onUserAdded} />
+              )}
 
-              {/* --- Group 4: Display preferences (secondary) --- */}
-              <div className={`${sectionDivider} px-5 pt-5 pb-5 flex flex-col gap-4`}>
-                <span className="text-sm text-gh-text-primary font-semibold">Display</span>
-                <div className="flex flex-col gap-2">
-                  <span className={sectionLabel}>Visible Stats</span>
-                  <div className="flex gap-1.5 flex-wrap">
-                    {ALL_STATS.map((stat) => {
-                      const active = visibleStats.includes(stat.id);
-                      return (
-                        <PillButton
-                          key={stat.id}
-                          active={active}
-                          onClick={() => {
-                            if (active) {
-                              setVisibleStats(visibleStats.filter((s) => s !== stat.id));
-                            } else {
-                              setVisibleStats([...visibleStats, stat.id]);
-                            }
-                          }}
-                        >
-                          {stat.label}
-                        </PillButton>
-                      );
-                    })}
-                  </div>
-                </div>
-
+              {/* --- Shared by both views --- */}
+              <div className={sectionClass}>
+                <span className="text-sm text-gh-text-primary font-semibold">General</span>
                 <div className="flex flex-col gap-2">
                   <span className={sectionLabel}>Auto Refresh</span>
                   <div className="flex gap-1.5 flex-wrap">

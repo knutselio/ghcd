@@ -54,6 +54,38 @@ export interface GitHubUser {
   contributionsCollection: ContributionsCollection;
 }
 
+export type CheckState = "SUCCESS" | "FAILURE" | "ERROR" | "PENDING" | "EXPECTED";
+
+export interface RepoCommit {
+  abbreviatedOid: string;
+  messageHeadline: string;
+  committedDate: string;
+  url: string;
+  statusCheckRollup: { state: CheckState } | null;
+}
+
+export interface RepoData {
+  nameWithOwner: string;
+  name: string;
+  owner: { login: string };
+  description: string | null;
+  url: string;
+  isPrivate: boolean;
+  isArchived: boolean;
+  pullRequests: { totalCount: number };
+  issues: { totalCount: number };
+  refs: { totalCount: number } | null;
+  latestRelease: { tagName: string; publishedAt: string | null; url: string } | null;
+  /** Null on an empty repo. */
+  defaultBranchRef: { name: string; target: RepoCommit | null } | null;
+}
+
+export interface RepoResult {
+  loading?: boolean;
+  error?: string;
+  data?: RepoData;
+}
+
 export interface UserResult {
   loading?: boolean;
   error?: string;
