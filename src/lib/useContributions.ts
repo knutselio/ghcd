@@ -22,6 +22,9 @@ interface UseContributionsParams {
   active: boolean;
 }
 
+/** How long auto-load waits after the token changes (e.g. while a PAT is typed). */
+export const AUTO_LOAD_DELAY_MS = 500;
+
 export type FetchValidationError = "missing-pat" | "missing-users" | "missing-repos";
 export type FetchTrigger = "auto-load" | "auto-refresh" | "date-preset" | "manual" | "shortcut";
 
@@ -56,6 +59,7 @@ export function useContributions({
   const userAbortRefs = useRef(new Set<AbortController>());
   // Token of the last fetch; the view loads by itself when the token is new (see below)
   const fetchedWith = useRef<string | null>(null);
+  const mountToken = useRef(pat);
   const posthog = usePostHog();
 
   const sortedUsers = useSortedUsers(users, results);
@@ -212,12 +216,16 @@ export function useContributions({
 
   // Fetch by itself once the view is current, has users, and nothing was fetched with this
   // token yet. Covers page load, the first switch to People, finishing sign-in and a typed
-  // PAT (each keystroke's fetch aborts the previous one). fetchAll and fetchUser record the
+  // PAT. A token that changed after mount waits AUTO_LOAD_DELAY_MS, so typing a PAT fetches
+  // once when typing stops instead of on every keystroke. fetchAll and fetchUser record the
   // token before their first await, so adding the first user doesn't fetch twice.
   useEffect(() => {
-    if (active && pat && users.length > 0 && fetchedWith.current !== pat) {
-      fetchAll({ trigger: "auto-load" });
-    }
+    if (!active || !pat || users.length === 0 || fetchedWith.current === pat) return;
+    const delay = pat === mountToken.current ? 0 : AUTO_LOAD_DELAY_MS;
+    const id = setTimeout(() => {
+      if (fetchedWith.current !== pat) fetchAll({ trigger: "auto-load" });
+    }, delay);
+    return () => clearTimeout(id);
   }, [active, pat, users.length, fetchAll]);
 
   // Auto-refresh on interval, only for the current view and while the tab is visible

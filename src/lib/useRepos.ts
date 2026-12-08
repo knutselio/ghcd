@@ -4,7 +4,11 @@ import { analyticsEvents, captureAnalyticsEvent } from "./analytics";
 import { fetchRepos } from "./fetchRepos";
 import { useToast } from "./ToastContext";
 import type { RepoResult } from "./types";
-import type { FetchAllOptions, FetchValidationError } from "./useContributions";
+import {
+  AUTO_LOAD_DELAY_MS,
+  type FetchAllOptions,
+  type FetchValidationError,
+} from "./useContributions";
 
 interface UseReposParams {
   token: string;
@@ -37,6 +41,7 @@ export function useRepos({
   const repoAbortRefs = useRef(new Set<AbortController>());
   // Token of the last fetch; the view loads by itself when the token is new (see below)
   const fetchedWith = useRef<string | null>(null);
+  const mountToken = useRef(token);
   const posthog = usePostHog();
 
   const fetchAll = useCallback(
@@ -82,7 +87,8 @@ export function useRepos({
       if (signal.aborted) return;
 
       const errorCount = Object.values(batch).filter((r) => r.error).length;
-      setResults(batch);
+      // Merge so a repo added (and fetched by fetchRepo) while this ran keeps its result
+      setResults((prev) => ({ ...prev, ...batch }));
       setFetchedAt(new Date());
       setIsFetching(false);
 
@@ -136,11 +142,14 @@ export function useRepos({
   );
 
   // Same rule as People: fetch by itself once the view is current, has repos, and nothing
-  // was fetched with this token yet.
+  // was fetched with this token yet. A token that changed after mount waits a moment.
   useEffect(() => {
-    if (active && token && repos.length > 0 && fetchedWith.current !== token) {
-      fetchAll({ trigger: "auto-load" });
-    }
+    if (!active || !token || repos.length === 0 || fetchedWith.current === token) return;
+    const delay = token === mountToken.current ? 0 : AUTO_LOAD_DELAY_MS;
+    const id = setTimeout(() => {
+      if (fetchedWith.current !== token) fetchAll({ trigger: "auto-load" });
+    }, delay);
+    return () => clearTimeout(id);
   }, [active, token, repos.length, fetchAll]);
 
   useEffect(() => {
